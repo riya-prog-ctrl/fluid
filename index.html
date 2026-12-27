@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06080c">
+<title>Fluid Simulation</title>
+<style id="styles">
+*{box-sizing:border-box}
+:root{
+  color-scheme:dark;
+  --ink:#f4f6fc;--muted:#9aa4b4;--line:#ffffff21;
+  --control:#13171e;--hover:#212832;--accent:#6be5ff;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:#06080c;color:var(--ink)
+}
+body{margin:0;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,a,input{font:inherit;-webkit-tap-highlight-color:transparent}
+button,a{
+  cursor:pointer;touch-action:manipulation;text-decoration:none;color:inherit;background:none;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;
+  font-size:.94rem;font-weight:500;padding:0;border:none;border-radius:12px;
+  transition:background-color .16s,color .16s,transform .12s,box-shadow .16s
+}
+button:hover,a:hover{background:var(--hover);color:white}
+button:active,a:active{transform:scale(.96)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+#app{
+  position:relative;isolation:isolate;width:100vw;height:100vh;height:100dvh;overflow:hidden;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  background:radial-gradient(ellipse at 50% 52%,#0b121e 0%,#070a10 56%,#05070b 95%);
+  --pad:clamp(24px,3.5vw,70px)
+}
+header,footer{display:flex;align-items:center;padding-inline:var(--pad);position:relative;z-index:3}
+header{padding-top:clamp(18px,3.7vh,46px);padding-bottom:10px;justify-content:space-between;gap:20px}
+.brand,.tools,.count,.speed,.hint,.dock,.row,.label,.title{display:flex;align-items:center}
+.brand{gap:14px;white-space:nowrap}
+.logo{width:39px;height:36px;stroke-width:3.6}
+h1,h2,p{margin:0}
+h1{font-weight:600;letter-spacing:-.045em;font-size:clamp(1.34rem,1.87vw,1.72rem)}
+.count{gap:6px;color:#939ead;font-size:.9rem;letter-spacing:.005em;border-left:1px solid #ffffff2b;padding-left:20px;margin-left:6px;height:21px;font-variant-numeric:tabular-nums}
+.tools{gap:10px}
+.tools button{height:43px}
+.bordered{border:1px solid var(--line);background:#151920c9;padding-inline:16px;color:#eaedf3}
+.square{width:43px;padding:0}
+.tools .source{padding:0 14px;color:#c1c9d5}
+.tools .source:hover{color:#fff}
+#scene{position:relative;min-height:0;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
+#scene canvas{width:100%;height:100%;position:absolute;top:0;left:0;pointer-events:none}
+#reflection{filter:blur(13px);opacity:.31;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
+#scene.engaged,#scene.engaged:active{cursor:none}
+#brush{
+  display:none;pointer-events:none;position:absolute;z-index:2;
+  border-radius:50%;border:1px dashed #ffffff96;box-shadow:inset 0 0 24px #d2f5ff0a;
+  transform:translate(-50%,-50%);background:#cdf6ff04
+}
+#scene.engaged #brush{display:block}
+#brush:before{content:'';width:5px;height:5px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:100%}
+#brush.pressed{border-style:solid;background:#79eeff0e;border-color:var(--accent)}
+#brush.push{border-color:#ffc263;background:#ffb23a0e}
+footer{padding-bottom:clamp(22px,4.5vh,62px);padding-top:12px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px}
+.speed{gap:12px;justify-self:start;font-size:.875rem;color:#b2bdcc}
+.ramp{width:clamp(90px,9vw,162px);height:6px;border-radius:6px;background:linear-gradient(90deg,#1643c8,#167cff 15%,#00c6ff 31%,#00edd3 44%,#40f69e 54%,#dbfa3b 67%,#ffda17 76%,#ff800c 90%,#ff430e)}
+.dock{justify-self:center;background:linear-gradient(165deg,#171d25,#10141b);border:1px solid #ffffff24;padding:9px;border-radius:40px;gap:5px;box-shadow:0 6px 22px #0005,inset 0 1px #ffffff08}
+.dock button{height:46px;border-radius:35px;color:#e9eef6}
+.dock svg{width:21px;height:21px}
+#toggle{width:46px;background:var(--accent);color:#06151c;box-shadow:0 2px 10px #48d7ff1f}
+#toggle:hover{background:#a3f1ff;box-shadow:0 0 17px #75dfff33}
+#toggle svg{fill:currentColor;stroke:none;width:22px;height:22px}
+#reset{width:46px}
+.divider{height:24px;width:1px;background:#ffffff26;margin:0 4px}
+#wave{padding-inline:13px 18px;font-size:1rem;font-weight:500;gap:10px}
+#wave svg{stroke:var(--accent);width:23px;height:23px}
+.hint{justify-self:end;color:#b8c1cf;font-size:.9375rem;gap:11px}
+.hint svg{height:21px;width:21px}
+.panel{
+  background:linear-gradient(140deg,#171e28,#0e1219 75%);border:1px solid #ffffff24;border-radius:22px;
+  color:var(--ink);box-shadow:0 18px 65px #000b,inset 0 1px #ffffff08;padding:24px;
+  scrollbar-width:thin;scrollbar-color:#546477 transparent
+}
+#settingsPanel{position:absolute;top:calc(100% + 6px);right:var(--pad);width:min(344px,calc(100vw - 32px));max-height:calc(100dvh - 118px);overflow:auto}
+#settings[aria-expanded=true]{background:#232c38;border-color:#69849c}
+.title,.row,.label{justify-content:space-between;gap:16px}
+.title{margin-bottom:18px}
+h2{font-size:1.28rem;letter-spacing:-.035em;font-weight:600}
+.close{width:34px;height:34px;border-radius:50%;margin:-4px;color:#adb8c8}
+.row input{appearance:none;position:relative;margin:0;width:39px;height:23px;border-radius:19px;background:#414a57;cursor:pointer;transition:background .2s}
+.row input:before{content:'';position:absolute;top:3px;left:3px;background:white;width:17px;height:17px;border-radius:50%;transition:transform .16s}
+.row input:checked{background:var(--accent)}
+.row input:checked:before{transform:translateX(16px);background:#0d1821}
+.row,.label{font-size:.95rem}
+.row{padding:2px 0 18px;border-bottom:1px solid var(--line)}
+.label{margin-top:19px}
+output{font-variant-numeric:tabular-nums;color:var(--accent);font-size:.9rem}
+input[type=range]{appearance:none;background:linear-gradient(to right,var(--accent) var(--done),#38404b var(--done));border-radius:3px;width:100%;height:5px;margin:16px 0 6px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;background:white;width:15px;height:15px;border-radius:50%}
+input[type=range]::-moz-range-thumb{border:none;background:white;width:15px;height:15px;border-radius:50%}
+#defaults{width:100%;height:42px;margin-top:22px}
+.mini{color:var(--muted);font-size:.875rem;line-height:1.6}
+.tip{margin:17px 0 0}
+dialog{width:min(468px,calc(100vw - 32px));max-height:calc(100dvh - 36px);padding:0}
+dialog::backdrop{background:rgba(0,3,8,.68);backdrop-filter:blur(6px)}
+dialog h2{display:flex;align-items:center;gap:10px}
+dialog h2 svg{color:var(--accent)}
+dialog p{font-size:1rem;line-height:1.55;color:#c3cbd8}
+dialog .info{padding:16px 0;border-block:1px solid var(--line);margin:18px 0;display:grid;gap:9px}
+.info p{font-size:.9375rem}
+strong{font-weight:600;color:#f6f9ff}
+#download{height:48px;width:100%;color:#00151e;background:var(--accent);font-weight:600;margin-top:20px}
+#download:hover{background:#a5f3ff}
+#status{position:absolute;top:0;left:50%;transform:translateX(-50%);color:var(--accent);font-size:.875rem;letter-spacing:.03em}
+@media(max-width:900px){
+  .count{display:none}
+  .speed{gap:8px}.ramp{width:80px}
+  .tools{gap:8px}
+}
+@media(max-width:740px){
+  #app{--pad:20px}
+  .brand{gap:9px}.logo{width:32px}
+  .tools .source,.tools .bordered{width:39px;height:39px;padding:0}
+  .tools span{display:none}
+  .tools .source{border:1px solid var(--line);background:#151920c9}
+  .dock{padding:7px}.dock button{height:41px}
+  #toggle,#reset{width:41px}
+  #wave{font-size:.925rem;padding-inline:9px 13px}
+  footer{grid-template-columns:1fr 1fr;row-gap:20px;padding-top:4px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  .dock{grid-row:2;grid-column:1/-1}
+  .speed,.hint{font-size:.825rem;gap:7px}
+  .hint svg{width:18px;height:18px}
+  .ramp{width:clamp(51px,18vw,100px);height:5px}
+  header{padding-top:max(18px,env(safe-area-inset-top));gap:8px}
+  #settingsPanel{right:16px;max-height:calc(100dvh - 94px)}
+}
+@media(max-width:470px){
+  #app{--pad:16px}
+  h1{font-size:1.2rem}
+  .logo{width:29px}
+  .brand{gap:7px}
+  .tools{gap:6px}
+  .tools .source,.tools .bordered{height:36px;width:36px;border-radius:10px}
+  .tools svg{width:18px;height:18px}
+}
+@media(max-width:355px){
+  #app{--pad:12px}h1{font-size:1.05rem}.tools{gap:3px}
+  .tools .source,.tools .bordered{height:32px;width:32px}
+}
+@media(max-height:565px) and (min-aspect-ratio: 6/5){
+  #app{--pad:18px}
+  header{padding-top:9px;padding-bottom:0}
+  .count{display:none}
+  .logo{height:28px;width:29px}h1{font-size:1.18rem}
+  .tools button,.tools .bordered,.tools .source{height:34px;font-size:.875rem}
+  footer{padding-block:0 9px;display:grid;grid-template-columns:1fr auto 1fr;gap:6px}
+  .dock{grid-row:1;grid-column:2;padding:5px;gap:1px}
+  .dock button{height:35px}
+  #toggle,#reset{width:35px}
+  #wave{padding-inline:8px;font-size:.9rem}
+  .speed,.hint{font-size:.8rem;gap:6px}.ramp{width:60px}
+  #settingsPanel{max-height:calc(100dvh - 62px)}
+}
+@media(max-height:565px) and (max-width:550px){
+  .speed,.hint{display:none}
+  footer{display:flex;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Keep the tank and one exit button visible in the expanded view. */
+#app.expanded{display:block}
+.expanded #scene{height:100%;width:100%}
+.expanded header{position:absolute;top:14px;right:14px;padding:0}
+.expanded .brand,.expanded #source,.expanded #settings,.expanded #settingsPanel,.expanded footer{display:none}
+.expanded #fullscreen{background:#0c111bdd;opacity:.8}
+.expanded #fullscreen:hover{opacity:1}
+.expanded #status{top:10px}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" class="logo" viewBox="0 0 42 38">
+        <defs><linearGradient id="aqua" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#91faff"/><stop offset=".5" stop-color="#27dbfb"/><stop offset="1" stop-color="#4083ff"/></linearGradient></defs>
+        <g stroke="url(#aqua)">
+          <path d="M3 10C10 10 11 3 19 5S29 15 39 7 M3 20C10 20 11 13 19 15S29 25 39 17 M3 30C10 30 11 23 19 25S29 35 39 27"/>
+        </g>
+      </svg>
+      <h1>Fluid Simulation</h1>
+      <div class="count"><span id="count"></span> particles</div>
+    </div>
+    <nav class="tools" aria-label="Simulation tools">
+      <button id="source" class="source" aria-label="Source code" title="Get the source code">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16"/></svg>
+        <span>Source code</span>
+      </button>
+      <button id="settings" class="bordered" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" title="Simulation settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
+        <span>Settings</span>
+      </button>
+      <button id="fullscreen" class="square bordered" title="Full screen (F)" aria-label="Full screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+      </button>
+    </nav>
+    <section id="settingsPanel" hidden class="panel" aria-label="Simulation settings">
+      <div class="title"><h2>Settings</h2>
+        <button id="closeSettings" class="close" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <label class="row">Automatic waves<input id="auto" type="checkbox" role="switch" checked></label>
+      <label class="label" for="gravity">Gravity<output for="gravity"></output></label>
+      <input type="range" id="gravity" min="0" max="2" step=".05" value="1">
+      <label class="label" for="viscosity">Viscosity<output for="viscosity"></output></label>
+      <input type="range" id="viscosity" min="0" max="1" step=".01" value=".04">
+      <label class="label" for="radius">Brush size<output for="radius"></output></label>
+      <input type="range" id="radius" min="1" max="10" step=".5" value="5">
+      <label class="label" for="rate">Playback speed<output for="rate"></output></label>
+      <input type="range" id="rate" min=".1" max="1.5" step=".05" value="1">
+      <button class="bordered" id="defaults">Restore defaults</button>
+      <p class="mini tip" id="tips">Drag to pull water. Right-click to push it away. Press Space to pause and R to reset.</p>
+    </section>
+  </header>
+  <div id="scene" role="img" aria-label="A transparent tank of moving fluid particles. Slow particles are blue and fast particles are orange. Drag to stir, or press W to make a wave.">
+    <canvas id="glass"></canvas>
+    <canvas id="reflection"></canvas>
+    <canvas id="particles"></canvas>
+    <canvas id="frame"></canvas>
+    <div id="brush"></div>
+    <div id="status" role="status" hidden>Paused</div>
+  </div>
+  <footer>
+    <div class="speed" aria-label="Particle speed from slow to fast"><span>Slow</span><div aria-hidden="true" class="ramp"></div><span>Fast</span></div>
+    <div class="dock" role="group" aria-label="Playback controls">
+      <button id="toggle" title="Pause (Space)" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path id="pauseIcon" d="M6 5.4A1.4 1.4 0 0 1 7.4 4h1.4a1.4 1.4 0 0 1 1.4 1.4v13.2A1.4 1.4 0 0 1 8.8 20H7.4A1.4 1.4 0 0 1 6 18.6ZM13.8 5.4A1.4 1.4 0 0 1 15.2 4h1.4A1.4 1.4 0 0 1 18 5.4v13.2a1.4 1.4 0 0 1-1.4 1.4h-1.4a1.4 1.4 0 0 1-1.4-1.4Z"/>
+          <path id="playIcon" style="display:none" d="M6 4.7Q6 2.8 7.8 3.8l12 7q1.9 1.2 0 2.4l-12 7Q6 21.2 6 19.3Z"/>
+        </svg>
+      </button>
+      <button id="reset" title="Reset (R)" aria-label="Reset">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.7 10a8.5 8.5 0 1 1 .6 6m-.6-6V4.5m0 5.5h5.5"/></svg>
+      </button>
+      <div class="divider"></div>
+      <button id="wave" title="Make wave (W)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7.4q2.5-3 5 0t5 0 5 0 5 0M2 12.4q2.5-3 5 0t5 0 5 0 5 0M2 17.4q2.5-3 5 0t5 0 5 0 5 0"/></svg>
+        Make wave
+      </button>
+    </div>
+    <div class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7v6a7 7 0 0 0 14 0V9a7 7 0 0 0-7-7ZM12 6v4"/></svg><span>Drag to stir</span></div>
+  </footer>
+  <dialog id="codePanel" class="panel" aria-labelledby="sourceTitle">
+    <div class="title">
+      <h2 id="sourceTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16"/></svg>Source code</h2>
+      <button class="close" id="closeCode" aria-label="Close source code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p>The whole simulation fits in one HTML file. Double-click it to run offline, or open it in VS Code to change how the water moves.</p>
+    <div class="info">
+      <p><strong>Motion.</strong> Gravity and your mouse move thousands of particles through a 3D grid.</p>
+      <p><strong>Pressure.</strong> The grid redistributes the flow to keep water from bunching up.</p>
+      <p><strong>Color.</strong> Each particle changes from blue to orange as it speeds up.</p>
+    </div>
+    <p class="mini">Try changing the colors in <strong>stops</strong> or the starting waves in <strong>Fluid.reset()</strong>. Save and refresh to see your changes.</p>
+    <a id="download" download="FluidSimulation.html" href="#">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download HTML
+    </a>
+  </dialog>
+</main>
+<script id="simulation">
+'use strict';
+// Capture a clean copy before the simulation changes the interface.
+const sourceText = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#06080c"><title>Fluid Simulation</title>\n'
+   + document.getElementById('styles').outerHTML+'\n</head><body>\n'
+   + document.getElementById('app').outerHTML+'\n'
+   + document.currentScript.outerHTML+'\n</body></html>';
+// FLUID SIMULATION
+// Every dot has a position and a velocity in a 3D tank. Positions use
+// grid cells as the unit of length. Positive Y points up, Z toward you.
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+const TAU = 2 * Math.PI;
+function seededRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+class Fluid {
+  constructor(width, height, depth, settings) {
+    this.W = width;
+    this.H = height;
+    this.D = depth;
+    this.settings = settings;
+    this.spacing = 0.55;
+    this.radius = 0.268;
+    this.nx = width + 2;  // One extra cell on each side of the tank
+    this.ny = height + 2;
+    this.plane = this.nx * this.ny;
+    const size = this.plane * (depth + 2);
+    const grid = () => new Float32Array(size);
+    this.flow = [grid(), grid(), grid()];
+    this.before = [grid(), grid(), grid()];
+    this.weight = grid();
+    this.density = grid();
+    this.fluid = new Uint8Array(size);
+    this.open = new Uint8Array(size);
+    this.cells = new Int32Array(size);
+    for (let z = 0; z < depth; ++z)
+      for (let y = 0; y < height; ++y)
+        for (let x = 0; x < width; ++x)
+          this.open[this.cell(x, y, z)] = 1;
+    this.tool = {active:false, x:0, y:0, vx:0, vy:0, repel:false};
+    this.reset();
+  }
+
+  cell(x,y,z) {
+    return 1 + x + this.nx * (1 + y) + this.plane * (1 + z);
+  }
+
+  // Start with a breaking crest on the left and a smaller returning wave.
+  reset() {
+    const {W, H, D, spacing:s} = this;
+    const rand = seededRandom(772);
+    const px=[], py=[], pz=[], vx=[], vy=[], vz=[];
+    const cols = Math.round(W/s), layers = Math.round(D/s);
+    const gaussian = x => Math.exp(-x*x);
+    const put = (x,y,z,u,v,w) => {
+      px.push(clamp(x,0.27,W-0.27)); py.push(clamp(y,0.27,H-0.27));
+      pz.push(clamp(z,0.27,D-0.27)); vx.push(u); vy.push(v); vz.push(w);
+    };
+    for (let k = 0; k < layers; ++k) {
+      const f = (k+0.5)/layers;
+      for (let i = 0; i < cols; ++i) {
+        const a = (i+0.5)/cols;
+        let b = a + 0.028*Math.sin(5*f+9*a) + 0.012*Math.sin(19*f+16*a);
+        let level = 0.283 + 0.46*gaussian((b-.1)/.153)
+                  + 0.13*gaussian((b-.23)/.066) + .09*gaussian((b-.446)/.047)
+                  + 0.25*gaussian((b-.701)/.113) + 0.355*gaussian((b-1.018)/.129)
+                  + 0.028*Math.sin(41*b+5*f) + 0.014*Math.sin(93*b-9*f);
+        level += 0.075*(1-f) + 0.03*(rand()-.5);
+        for(let j=0; (j+0.5)*s < level*H; ++j) {
+          const x = a*W + (rand()-.5)*s*.43;
+          const y = (j+.5)*s + (rand()-.5)*s*.43;
+          const z = f*D + (rand()-.5)*s*.45;
+          const h = y/(level*H);
+          const speed = (2.3+20.5*gaussian((a-.22)/.217)+5.2*gaussian((a-.67)/.119))
+                      * (.2 + .9*Math.pow(h,.69)) * (.92+.16*rand());
+          const angle = .94*Math.cos(13*a)-.12+0.19*Math.sin(7*f+15*h);
+          put(x,y,z,speed*Math.cos(angle)*(a<.48?1:-1),speed*Math.sin(angle),
+              1.4*Math.sin(18*a+8*h));
+        }
+      }
+    }
+    // Narrow ribbons of spray leave the surface at different angles.
+    for(const [a,h,length,rise,fall,amount] of [
+        [.156,.72,.174,.39,.37,176],[.21,.65,.143,.23,.24,72],
+        [.684,.52,.098,.49,.25,86],[.997,.53,-.113,.32,.23,68],
+        [.444,.35,.068,.22,.17,49],[.066,.68,-.037,.31,.13,42]]) {
+      for(let i=0; i<amount; i++) {
+        const t=rand()**1.5, noise=(.003+.012*t);
+        const x=a+length*t+noise*(rand()-.5)*3;
+        const y=h+rise*t-fall*t*t+noise*(rand()-.5)*4;
+        put(x*W,y*H,(.23+.54*rand())*D, length*W*1.54, H*(rise-2*fall*t)*1.45,rand()*4-2);
+      }
+    }
+    this.n = px.length;
+    this.pos = [px, py, pz].map(a=>Float32Array.from(a));
+    this.vel = [vx, vy, vz].map(a=>Float32Array.from(a));
+    this.heat = new Float32Array(this.n);
+    for(let i=0;i<this.n;i++) this.heat[i] = Math.hypot(vx[i],vy[i],vz[i]);
+    this.next = new Int32Array(this.n);
+    this.hx = Math.ceil(W/(2*this.radius))+2;
+    this.hy = Math.ceil(H/(2*this.radius))+2;
+    this.head = new Int32Array(this.hx*this.hy*(Math.ceil(D/(2*this.radius))+2));
+    this.time = 0;
+    this.lastWave = 0;
+    this.waveIndex = 0;
+    this.tool.active = false;
+  }
+
+  // A wave is a short push on the fluid. Pressure and gravity do the rest.
+  wave(manual=false) {
+    const {W,H,D,n,pos:[x,y,z],vel:[u,v,w]} = this;
+    const index = this.waveIndex++;
+    const direction = index%2===0 ? -1 : 1;
+    const center = [0.78,.187,.628,.32,.86,.255][index%6];
+    const amplitude = (manual?1.28:1)*Math.sqrt(H/26);
+    for(let i=0;i<n;i++) {
+      const a=x[i]/W, b=y[i]/H, f=z[i]/D;
+      const d=(a-center+.05*Math.sin(6*f+index)+.07*Math.sin(11*b+index))/.142;
+      const push = Math.exp(-d*d)*Math.min(1,b*3.6);
+      const wall = direction>0 ? a : 1-a;
+      u[i] += direction*amplitude*(6.5+13.2*push+5*Math.sin(a*7+f*3)*b);
+      v[i] += amplitude*(push*21 + wall**6*14*Math.min(1,b*3.8));
+      w[i] += amplitude*4*push*Math.cos(a*37+index);
+    }
+    this.lastWave = this.time;
+  }
+
+  move(dt) {
+    const {pos:[x,y,z],vel:[u,v,w],tool:t,settings,W,H,D,n} = this;
+    const g = settings.gravity * 54 * H/26;
+    const reach = settings.radius * Math.min(W/49,H/23);
+    const reach2 = reach*reach;
+    const limit = Math.min(.81/dt,44*Math.sqrt(H/26));
+    const scale = Math.sqrt(H/26);
+    const damping = Math.exp(-dt*(.045+settings.viscosity*.65));
+    for(let i=0;i<n;++i) {
+      let a = u[i]*damping, b = v[i]*damping - dt*g, c = w[i]*damping;
+      if(t.active) {
+        const dx=t.x-x[i], dy=t.y-y[i], d2=dx*dx+dy*dy;
+        if(d2<reach2) {
+          const dist=Math.sqrt(d2+.001);
+          const mix=(1-dist/reach)*(1-Math.exp(-dt*13));
+          const force = (t.repel?-49:26)*scale/(dist+.32);
+          a += (dx*force + t.vx - a)*mix;
+          b += (dy*force + t.vy - b)*mix;
+          c *= 1-mix;
+        }
+      }
+      const sp2=a*a+b*b+c*c;
+      if(sp2>limit*limit) {
+        const fac=limit/Math.sqrt(sp2);
+        a*=fac; b*=fac; c*=fac;
+      }
+      u[i]=a; v[i]=b; w[i]=c;
+      x[i]+=dt*a; y[i]+=dt*b; z[i]+=dt*c;
+    }
+    t.vx*=.80; t.vy*=.80;
+  }
+
+  // Spatial hashing makes it cheap to find neighboring particles. Separate
+  // close pairs to prevent dots stacking up in the same tiny space.
+  separate() {
+    const {pos:[x,y,z],hx,hy,head,next,n,W,H,D,radius:r} = this;
+    const slice=hx*hy, min=2*r, inv=1/min, min2=min*min;
+    head.fill(-1);
+    for(let i=0;i<n;++i) {
+      const a=clamp(x[i],r,W-r), b=clamp(y[i],r,H-r), c=clamp(z[i],r,D-r);
+      const cell = 1+(a*inv|0)+hx*(1+(b*inv|0))+slice*(1+(c*inv|0));
+      let ax=a, ay=b, az=c;
+      for(let k=cell-slice;k<=cell+slice;k+=slice) {
+        for(let l=k-hx;l<=k+hx;l+=hx) {
+          for(let m=l-1;m<=l+1;m++) {
+            for(let j=head[m];j!==-1;j=next[j]) {
+              const dx=ax-x[j],dy=ay-y[j],dz=az-z[j];
+              const dd=dx*dx+dy*dy+dz*dz;
+              if(dd>=min2 || dd<.000001) continue;
+              const q=.45*(min/Math.sqrt(dd)-1);
+              ax+=dx*q; ay+=dy*q; az+=dz*q;
+              x[j]-=dx*q; y[j]-=dy*q; z[j]-=dz*q;
+            }
+          }
+        }
+      }
+      next[i]=head[cell]; head[cell]=i;
+      x[i]=ax; y[i]=ay; z[i]=az;
+    }
+  }
+
+  boundaries() {
+    const {pos:[x,y,z],vel:[u,v,w],n,W,H,D,radius:r} = this;
+    for(let i=0;i<n;++i) {
+      if(x[i]<r){x[i]=r;u[i]=Math.abs(u[i])*.22}
+      if(y[i]<r){y[i]=r;v[i]=Math.abs(v[i])*.18}
+      if(z[i]<r){z[i]=r;w[i]=Math.abs(w[i])*.12}
+      if(x[i]>W-r){x[i]=W-r;u[i]=-Math.abs(u[i])*.22}
+      if(y[i]>H-r){y[i]=H-r;v[i]=-Math.abs(v[i])*.21}
+      if(z[i]>D-r){z[i]=D-r;w[i]=-Math.abs(w[i])*.12}
+    }
+  }
+
+  // Trilinear transfer between particles and the eight closest grid samples.
+  // Each velocity component lives on its own set of cell faces (MAC grid).
+  transfer(axis, toGrid) {
+    const {pos:[x,y,z],n,nx:row,plane:plane,weight,fluid} = this;
+    const densityPass = axis===3;
+    const grid = densityPass?this.density:this.flow[axis];
+    const old=this.before[axis], vel=this.vel[axis];
+    const ox=axis===0?1:.5, oy=axis===1?1:.5, oz=axis===2?1:.5;
+    const pic = .054 + .30*this.settings.viscosity;
+    const flip=1-pic;
+    if(toGrid){ grid.fill(0); weight.fill(0); }
+    if(densityPass) fluid.fill(0);
+    for(let i=0;i<n;++i) {
+      const a=x[i]+ox, b=y[i]+oy, c=z[i]+oz;
+      const ix=a|0, iy=b|0, iz=c|0;
+      const u=a-ix, v=b-iy, w=c-iz;
+      const j=ix+iy*row+iz*plane, k=j+row, l=j+plane, m=l+row;
+      const ll=(1-u)*(1-v), lr=u*(1-v), ul=(1-u)*v, ur=u*v;
+      const w0=ll*(1-w), w1=lr*(1-w), w2=ul*(1-w), w3=ur*(1-w);
+      const w4=ll*w, w5=lr*w, w6=ul*w, w7=ur*w;
+      if(toGrid) {
+        let value=1;
+        if(densityPass) {
+          fluid[1+(x[i]|0)+row*(1+(y[i]|0))+plane*(1+(z[i]|0))]=1;
+        } else {
+          value=vel[i];
+          weight[j]+=w0; weight[j+1]+=w1; weight[k]+=w2; weight[k+1]+=w3;
+          weight[l]+=w4; weight[l+1]+=w5; weight[m]+=w6; weight[m+1]+=w7;
+        }
+        grid[j]+=w0*value; grid[j+1]+=w1*value; grid[k]+=w2*value; grid[k+1]+=w3*value;
+        grid[l]+=w4*value; grid[l+1]+=w5*value; grid[m]+=w6*value; grid[m+1]+=w7*value;
+      } else {
+        const now = w0*grid[j]+w1*grid[j+1]+w2*grid[k]+w3*grid[k+1]
+                  + w4*grid[l]+w5*grid[l+1]+w6*grid[m]+w7*grid[m+1];
+        const prev= w0*old[j]+w1*old[j+1]+w2*old[k]+w3*old[k+1]
+                  + w4*old[l]+w5*old[l+1]+w6*old[m]+w7*old[m+1];
+        // PIC smooths the motion. FLIP keeps details like swirls and spray.
+        vel[i] = now + flip*(vel[i]-prev);
+      }
+    }
+    if(toGrid && !densityPass) {
+      for(let i=0;i<grid.length;i++) if(weight[i]>0) grid[i]/=weight[i];
+      old.set(grid);
+    }
+  }
+
+  // Solve for nearly incompressible flow. Cancel excess outflow in each
+  // wet cell by adjusting its six faces. Solid walls admit no through flow.
+  project() {
+    const {flow:[u,v,w],open,fluid,cells,density,nx:r,plane:s} = this;
+    let count=0;
+    for(let i=s;i<fluid.length-s;i++) {
+      if(!fluid[i]) continue;
+      cells[count++]=i;
+      if(!open[i-1])u[i]=0;
+      if(!open[i+1])u[i+1]=0;
+      if(!open[i-r])v[i]=0;
+      if(!open[i+r])v[i+r]=0;
+      if(!open[i-s])w[i]=0;
+      if(!open[i+s])w[i+s]=0;
+    }
+    const rest=1.06/(this.spacing**3);
+    for(let sweep=0;sweep<15;sweep++) {
+      for(let j=0;j<count;j++) {
+        const i=cells[j];
+        const a=open[i-1], b=open[i+1], c=open[i-r], d=open[i+r], e=open[i-s], f=open[i+s];
+        const div=u[i+1]-u[i]+v[i+r]-v[i]+w[i+s]-w[i];
+        const drift=Math.max(0,density[i]-rest)*1.55;
+        const p=(drift-div)*1.81/(a+b+c+d+e+f);
+        u[i]-=p*a; u[i+1]+=p*b;
+        v[i]-=p*c; v[i+r]+=p*d;
+        w[i]-=p*e; w[i+s]+=p*f;
+      }
+    }
+  }
+
+  step(dt) {
+    this.time+=dt;
+    if(this.settings.auto && this.time-this.lastWave > [1.24,1.63,1.4,1.75][this.waveIndex%4])
+      this.wave();
+    this.move(dt);
+    this.separate();
+    this.boundaries();
+    for(let axis=0;axis<=3;axis++) this.transfer(axis,true);
+    this.project();
+    for(let axis=0;axis<3;axis++) this.transfer(axis,false);
+    const {vel:[u,v,w],heat,n} = this;
+    for(let i=0;i<n;i++){
+      const speed=Math.sqrt(u[i]*u[i]+v[i]*v[i]+w[i]*w[i]);
+      heat[i]+=(speed-heat[i])*(speed>heat[i] ? .25 : .062);
+    }
+  }
+}
+// The palette tracks recent speed, from deep blue through cyan to amber.
+const stops = [
+  [0,22,67,200],[.15,22,124,255],[.31,0,198,255],[.44,0,237,211],
+  [.54,64,246,158],[.67,219,250,59],[.76,255,218,23],[.90,255,128,12],[1,255,67,14]
+];
+function spectrum(t) {
+  let i=1;
+  while(i<stops.length-1 && t>stops[i][0]) i++;
+  const a=stops[i-1],b=stops[i],u=clamp((t-a[0])/(b[0]-a[0]),0,1);
+  return [1,2,3].map(c=>a[c]+(b[c]-a[c])*u);
+}
+const colors=Array.from({length:256},(_,i)=>spectrum(i/255));
+
+// The same projection is used for the particles, the glass and mouse input.
+class View {
+  resize(w,h,fluid) {
+    this.width=w; this.height=h;
+    this.dpr=Math.min(window.devicePixelRatio||1,2);
+    this.zFactor=w<600?.078:.105;
+    this.slope=w<600?.033:.054;
+    this.horizon=.56;
+    const {W,H}=fluid;
+    const top=this.zoom(1,1),base=this.zoom(0,1);
+    const fitWidth=(w-(w<600?24:Math.min(156,w*.106)))/top;
+    const fitHeight=(h-(w<600?30:Math.min(72,h*.10)))/(top*(1-this.horizon)+base*this.horizon);
+    this.unit=Math.min(fitWidth/W,fitHeight/H);
+    this.ww=W*this.unit;
+    this.hh=H*this.unit;
+    this.cx=w*.5;
+    this.cy=h*.5-((base*this.horizon-top*(1-this.horizon))*.5)*this.hh;
+  }
+  zoom(y,z) {
+    return 1/(1-this.zFactor*(z*2-1)-this.slope*(y*2-1));
+  }
+  point(x,y,z) {
+    const q=this.zoom(y,z);
+    return [this.cx+this.ww*(x-.5)*q,this.cy+this.hh*(this.horizon-y)*q];
+  }
+  world(px,py,sim) {
+    const p=(py-this.cy)/this.hh;
+    const y=(this.horizon-p*(1+this.slope))/(1-2*p*this.slope);
+    return [(0.5+(px-this.cx)/(this.ww*this.zoom(y,.5)))*sim.W, y*sim.H];
+  }
+  drawGlass(sim) {
+    const {width:w,height:h,dpr}=this;
+    for(const can of [glass,frame]) {
+      can.width=Math.round(w*dpr); can.height=Math.round(h*dpr);
+      can.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+    }
+    const ctx=glass.getContext('2d'), over=frame.getContext('2d');
+    const quad=z=>[this.point(0,1,z),this.point(1,1,z),this.point(1,0,z),this.point(0,0,z)];
+    const front=quad(1),back=quad(0);
+    function path(c,points,close=true) {
+      c.beginPath();
+      c.moveTo(...points[0]);
+      for(let i=1;i<points.length;++i)c.lineTo(...points[i]);
+      if(close)c.closePath();
+    }
+    const bg=ctx.createLinearGradient(0,front[0][1],0,front[2][1]);
+    bg.addColorStop(0,'#060a10');bg.addColorStop(.5,'#03060b');bg.addColorStop(1,'#060f1d');
+    path(ctx,front);ctx.fillStyle=bg;ctx.fill();
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      path(ctx,[front[i],front[j],back[j],back[i]]);
+      ctx.fillStyle=i%2===1?'rgba(115,164,215,.031)':'rgba(142,197,255,.016)';
+      ctx.fill();
+      path(ctx,[front[i],back[i]],false);
+      ctx.strokeStyle='rgba(160,189,220,.38)';ctx.lineWidth=1;ctx.stroke();
+    }
+    path(ctx,back);ctx.strokeStyle='rgba(161,190,220,.32)';ctx.lineWidth=1;ctx.stroke();
+    const edge=over.createLinearGradient(0,front[0][1],0,front[2][1]);
+    edge.addColorStop(0,'rgba(191,220,245,.63)');
+    edge.addColorStop(.43,'rgba(159,196,222,.55)');
+    edge.addColorStop(.89,'rgba(143,206,248,.65)');
+    edge.addColorStop(1,'rgba(208,233,255,.8)');
+    path(over,front);over.lineWidth=1.15;over.strokeStyle=edge;over.stroke();
+    for(const p of front){
+      over.beginPath();over.arc(...p,1.75,0,TAU);over.fillStyle='#b6cadc';over.fill();
+    }
+    // A thin diffuse reflection on the surface below the tank.
+    const [left,floor]=front[3];
+    reflection.style.cssText='left:'+left+'px;top:'+floor+'px;width:'+(w-2*left)+'px;height:'+Math.min(44,h-floor)+'px';
+    reflection.width=180;reflection.height=10;
+  }
+}
+
+// WebGL renders the whole fluid in one draw call. A point sprite is a small
+// square that the fragment shader below shades like a polished sphere.
+class Renderer {
+  constructor(canvas) {
+    this.canvas=canvas;
+    try {
+      this.gl=canvas.getContext("webgl",{alpha:true,antialias:false,depth:true,premultipliedAlpha:true});
+      if(this.gl) this.initGL();
+    } catch(err) {
+      console.warn('Using the 2D renderer.',err);
+      const fresh=canvas.cloneNode(false);
+      canvas.replaceWith(fresh);this.canvas=fresh; this.gl=null;
+    }
+    if(!this.gl) this.init2D();
+    this.canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
+    this.canvas.addEventListener('webglcontextrestored',()=>{ this.initGL();this.resize(view,fluid); });
+  }
+  initGL() {
+    const gl=this.gl;
+    const program=gl.createProgram();
+    const shader=(type,text)=>{
+      const ob=gl.createShader(type);
+      gl.shaderSource(ob,text); gl.compileShader(ob);
+      if(!gl.getShaderParameter(ob,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(ob));
+      gl.attachShader(program,ob);
+    };
+    shader(gl.VERTEX_SHADER,`
+      attribute vec4 center;
+      attribute vec3 rgb;
+      varying lowp vec3 dye;
+      varying mediump float diameter;
+      void main(){
+        gl_Position = vec4(center.xyz,1.);
+        gl_PointSize = center.w;
+        diameter = center.w;
+        dye = rgb;
+      }`);
+    shader(gl.FRAGMENT_SHADER,`
+      precision mediump float;
+      varying lowp vec3 dye;
+      varying mediump float diameter;
+      void main(){
+        vec2 p = gl_PointCoord * 2. - 1.;
+        float rr=dot(p,p);
+        if(rr>1.) discard;
+        vec3 normal=vec3(p,sqrt(max(0.,1.-rr)));
+        float light=clamp(dot(normal,vec3(-.38,-.62,.683)),0.,1.);
+        float spec=pow(max(0.,dot(normal,vec3(-.305,-.49,.817))),29.);
+        float rim=pow(1.-normal.z,2.);
+        float bounce=max(0.,dot(normal,vec3(.44,.85,.28)));
+        vec3 body=dye*(.29+.76*light+.17*normal.z+.21*rim+.24*pow(bounce,4.));
+        vec3 highlight=(vec3(.8,.95,1.)*.76+.24*dye)*(.62*spec+.085*pow(light,4.)+.08*rim);
+        float alpha=clamp((1.-rr)*diameter*.33,0.,1.);
+        gl_FragColor=vec4(body+highlight,alpha);
+      }`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Unable to link shaders');
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    const coord=gl.getAttribLocation(program,'center'), rgb=gl.getAttribLocation(program,'rgb');
+    gl.enableVertexAttribArray(coord);gl.enableVertexAttribArray(rgb);
+    gl.vertexAttribPointer(coord,4,gl.FLOAT,false,28,0);
+    gl.vertexAttribPointer(rgb,3,gl.FLOAT,false,28,16);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0,0,0,0);
+  }
+  // Software renderer. Cache the lighting on a sphere once per size,
+  // then write all visible pixels to one buffer per animation frame.
+  init2D() {
+    this.ctx=this.canvas.getContext("2d",{willReadFrequently:true});
+    this.buckets=new Int32Array(80);
+    this.swatch=new Uint32Array(8*128*256);
+    for(let depth=0;depth<8;depth++)for(let j=0;j<128;j++){
+      const color=colors[j*2], tint=.54+depth*.068;
+      for(let light=0;light<256;light++){
+        const shade=light/185, highlight=160*Math.pow(light/255,10);
+        const [r,g,b]=color.map(c=>Math.min(255,(tint*shade*c+highlight)|0));
+        this.swatch[(depth*128+j)*256+light]=0xff000000|(b<<16)|(g<<8)|r;
+      }
+    }
+  }
+  sphere(size,ox,oy) {
+    const offsets=[],lighting=[],edges=[];
+    const rad=size*.5, extent=Math.ceil(rad+1);
+    for(let y=-extent;y<=extent;++y)for(let x=-extent;x<=extent;++x){
+      const a=(x-ox)/rad,b=(y-oy)/rad;
+      const d=Math.sqrt(a*a+b*b);
+      const alpha=clamp((1-d)*rad+.5,0,1);
+      if(alpha===0)continue;
+      const c=Math.sqrt(Math.max(0,1-d*d));
+      const light=Math.max(0,-.38*a-.62*b+.683*c);
+      const spec=Math.max(0,-.305*a-.49*b+.817*c)**27;
+      const bounce=Math.max(0,.44*a+.85*b+.28*c)**4;
+      const shade=.26+.76*light+.16*c+.10*(1-c)**2+.21*bounce+.30*spec;
+      const value=Math.min(255,Math.round(shade*179));
+      const offset=x+this.canvas.width*y;
+      if(alpha<.999) edges.push(offset,value,Math.round(alpha*255));
+      else {offsets.push(offset);lighting.push(value)}
+    }
+    return {offsets:Int32Array.from(offsets),lighting:Uint8Array.from(lighting),edges:Int32Array.from(edges)};
+  }
+  blit(x,y,size,color) {
+    const px=Math.round(2*x),py=Math.round(2*y), d=Math.round(1.5*size);
+    const key=4*d+2*(py&1)+(px&1);
+    const tile=this.tiles[key]||(this.tiles[key]=this.sphere(d/1.5,(px&1)*.5,(py&1)*.5));
+    const {offsets,lighting,edges}=tile, base=(px>>1)+(py>>1)*this.canvas.width;
+    const dst=this.pixels, lut=this.swatch;
+    for(let j=0;j<offsets.length;++j) dst[base+offsets[j]]=lut[color+lighting[j]];
+    for(let j=0;j<edges.length;j+=3) {
+      const addr=base+edges[j],rgb=lut[color+edges[j+1]], f=edges[j+2], prev=dst[addr];
+      if(!prev){dst[addr]=(rgb&0xffffff)|(f<<24);continue}
+      // Blend only the subpixel edge, using packed red/blue channels.
+      const rb=((rgb&0xff00ff)*f+(prev&0xff00ff)*(256-f))>>>8;
+      const g=((rgb&0xff00)*f+(prev&0xff00)*(256-f))>>>8;
+      dst[addr]=0xff000000|(rb&0xff00ff)|(g&0xff00);
+    }
+  }
+
+  resize(view,sim) {
+    const {width,height,dpr}=view;
+    this.canvas.width=Math.round(width*dpr); this.canvas.height=Math.round(height*dpr);
+    if(this.gl) {
+      this.gl.viewport(0,0,this.canvas.width,this.canvas.height);
+      this.buffer=new Float32Array(sim.n*7);
+    } else {
+      this.quality=Math.min(dpr, Math.max(1,1460/width), 1850/width);
+      this.canvas.width=Math.round(width*this.quality);
+      this.canvas.height=Math.round(height*this.quality);
+      this.tiles=[];
+      this.image=this.ctx.createImageData(this.canvas.width,this.canvas.height);
+      this.pixels=new Uint32Array(this.image.data.buffer);
+      this.indices=new Int32Array(sim.n);
+    }
+  }
+  draw(sim,view) {
+    const {W,H,D,n,pos:[x,y,z],heat}=sim;
+    const {width,height,cx,cy,ww,hh,dpr,unit,horizon}=view;
+    const gl=this.gl, data=this.buffer, ctx=this.ctx;
+    let sum=0;
+    for(let i=0;i<n;++i) sum+=heat[i]*heat[i];
+    const peak=Math.max(Math.sqrt(sum/n)*2.13,13.7*Math.sqrt(H/26));
+    const scale=255/peak;
+    const refl=reflection.getContext('2d');
+    const line=new Uint8Array(180);
+    if(!gl) {
+      this.pixels.fill(0);
+      const heads=this.buckets, ids=this.indices;
+      heads.fill(-1);
+      for(let i=0;i<n;i++){
+        const key=(z[i]/D*79)|0;
+        ids[i]=heads[key];heads[key]=i;
+      }
+      for(let b=0;b<heads.length;b++) {
+        const depth=Math.min(7,b/10|0);
+        for(let i=heads[b];i!==-1;i=ids[i]){
+          const a=x[i]/W,h=y[i]/H,f=clamp((z[i]-.25)/(D-.5),0,1), q=view.zoom(h,f);
+          const size=unit*.592*q;
+          const index=Math.min(255,heat[i]*scale|0);
+          this.blit((cx+ww*(a-.5)*q)*this.quality,(cy+hh*(horizon-h)*q)*this.quality,
+            size*this.quality, (depth*128+(index>>1))*256);
+          if(h<.07)line[a*180|0]=index;
+        }
+      }
+      ctx.putImageData(this.image,0,0);
+    } else {
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      for(let i=0,j=0;i<n;++i){
+        const a=x[i]/W,h=y[i]/H,f=clamp((z[i]-.25)/(D-.5),0,1),q=view.zoom(h,f);
+        const index=Math.min(255,heat[i]*scale|0);
+        const rgb=colors[index], tint=(.535+.505*f)/255;
+        data[j++]=2*(cx+ww*(a-.5)*q)/width-1;
+        data[j++]=1-2*(cy+hh*(horizon-h)*q)/height;
+        data[j++]=.8-1.6*f;
+        data[j++]=Math.max(2,unit*.582*q*dpr);
+        data[j++]=rgb[0]*tint;data[j++]=rgb[1]*tint;data[j++]=rgb[2]*tint;
+        if(h<.07&&f>.65)line[a*180|0]=index;
+      }
+      gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS,0,n);
+    }
+    for(let j=0;j<line.length;j++) {
+      refl.fillStyle='rgb('+colors[line[j]].join(',')+')';refl.fillRect(j,0,1,10);
+    }
+  }
+}
+// Page setup and controls
+const $=id=>document.getElementById(id);
+const scene=$('scene'), glass=$('glass'), frame=$('frame'), reflection=$('reflection');
+const view=new View(), renderer=new Renderer($('particles'));
+const defaults={auto:true,gravity:1,viscosity:.04,radius:5,rate:1};
+const settings={...defaults};
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+let paused=motionPreference.matches, fluid, lastShape=0;
+let previous=0, accumulated=0, dirty=true;
+
+function fit() {
+  const w=scene.clientWidth,h=scene.clientHeight;
+  if(w<1||h<1) return;
+  const ratio=clamp(.82*w/h,.56,2.85);
+  if(!fluid || (!$('app').classList.contains('expanded') && Math.abs(Math.log(ratio/lastShape))>.39)) {
+    const area=w<600?860:1300;
+    const W=Math.round(Math.sqrt(area*ratio)), H=Math.round(area/W);
+    fluid=new Fluid(W,H,renderer.gl?5:4,settings);
+    lastShape=ratio;
+    $('count').textContent=fluid.n.toLocaleString('en-US');
+  }
+  view.resize(w,h,fluid); view.drawGlass(fluid); renderer.resize(view,fluid);
+  renderer.draw(fluid,view);
+  dirty=false;
+  scene.classList.remove('engaged');
+}
+new ResizeObserver(fit).observe(scene);
+fit();
+
+function showPlayback(){
+  $('pauseIcon').style.display=paused?'none':'';
+  $('playIcon').style.display=paused?'':'none';
+  $('toggle').setAttribute('aria-label',paused?'Play':'Pause');
+  $('toggle').title=(paused?'Play':'Pause')+' (Space)';
+  $('status').hidden=!paused;
+}
+function play(on) {
+  paused=!on; previous=0; accumulated=0; showPlayback();
+}
+showPlayback();
+$('toggle').onclick=()=>play(paused);
+$('reset').onclick=()=>{
+  release(); fluid.reset(); dirty=true; accumulated=0;
+  $('reset').querySelector('svg').animate([{transform:'rotate(0)'},{transform:'rotate(-360deg)'}],{duration:370,easing:'ease-out'});
+};
+$('wave').onclick=()=>{
+  fluid.wave(true); play(true);
+  $('wave').querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(0)'}],{duration:340});
+};
+
+function panel(on) {
+  $('settingsPanel').hidden=!on;
+  $('settings').setAttribute('aria-expanded',String(on));
+}
+$('settings').onclick=()=>panel($('settingsPanel').hidden);
+$('closeSettings').onclick=()=>{panel(false);$('settings').focus()};
+document.addEventListener('pointerdown',event=>{
+  if(!event.target.closest('#settingsPanel,#settings'))panel(false);
+});
+function syncSliders(){
+  $('auto').checked=settings.auto;
+  for(const name of ['gravity','viscosity','radius','rate']){
+    const input=$(name), v=settings[name];
+    input.value=v;
+    const label=name==='viscosity'?Math.round(v*100)+'%':name==='radius'?v.toFixed(1):v.toFixed(2)+'×';
+    input.previousElementSibling.querySelector('output').textContent=label;
+    input.style.setProperty('--done',((v-input.min)/(input.max-input.min)*100)+'%');
+    input.setAttribute('aria-valuetext',label);
+    input.oninput=()=>{settings[name]=Number(input.value);syncSliders()};
+  }
+}
+syncSliders();
+$('auto').onchange=()=>{settings.auto=$('auto').checked;fluid.lastWave=fluid.time};
+$('defaults').onclick=()=>{Object.assign(settings,defaults);syncSliders()};
+
+$('source').onclick=()=>{
+  panel(false);
+  if(!$('download').href.startsWith('blob:')){
+    $('download').href=URL.createObjectURL(new Blob([sourceText],{type:'text/html;charset=utf-8'}));
+  }
+  $('codePanel').showModal();
+};
+$('closeCode').onclick=()=>$('codePanel').close();
+$('codePanel').addEventListener('click',event=>{
+  const r=$('codePanel').getBoundingClientRect();
+  if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom)
+    $('codePanel').close();
+});
+
+function fullscreenLabel(active){
+  $('app').classList.toggle('expanded',active);
+  const label=active?'Exit full screen':'Full screen';
+  $('fullscreen').title=label+' (F)';
+  $('fullscreen').setAttribute('aria-label',label);
+  $('fullscreen').querySelector('path').setAttribute('d',active?
+      'M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5':
+      'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5');
+}
+$('fullscreen').onclick=async()=>{
+  panel(false);
+  if(document.fullscreenElement) {
+    await document.exitFullscreen();
+  } else if($('app').classList.contains('expanded')) {
+    fullscreenLabel(false);
+  } else {
+    // Embedded viewers may disable native full screen.
+    if(document.fullscreenEnabled) {
+      try {await document.documentElement.requestFullscreen();return}
+      catch(e) { /* Expand inside the browser tab instead. */ }
+    }
+    fullscreenLabel(true);
+  }
+};
+document.addEventListener('fullscreenchange',()=>fullscreenLabel(!!document.fullscreenElement));
+window.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||$('codePanel').open) return;
+  if(e.key==='Escape'){panel(false);if(!document.fullscreenElement)fullscreenLabel(false);return}
+  if(e.target.matches('input'))return;
+  if(e.code==='Space'){
+    if(e.target.matches('button')&&e.target.matches(':focus-visible')&&e.target.id==='toggle')return;
+    e.preventDefault();play(paused);
+  }
+  if(e.code==='KeyR')$('reset').click();
+  if(e.code==='KeyW')$('wave').click();
+  if(e.code==='KeyF'&&!$('fullscreen').hidden)$('fullscreen').click();
+});
+
+// Project pointer positions back into the tank's middle plane.
+let activePointer=null,previousMove=0;
+function aim(e,down=false) {
+  const rect=scene.getBoundingClientRect();
+  const px=e.clientX-rect.left,py=e.clientY-rect.top;
+  const [x,y]=view.world(px,py,fluid);
+  const t=fluid.tool;
+  const radius=settings.radius*Math.min(fluid.W/49,fluid.H/23);
+  const visible=x>=-1&&x<=fluid.W+1&&y>=-1&&y<=fluid.H+1;
+  scene.classList.toggle('engaged',visible||t.active);
+  const ring=$('brush');
+  ring.style.left=px+'px';ring.style.top=py+'px';
+  ring.style.width=ring.style.height=2*radius*view.unit+'px';
+  if(t.active&&!down) {
+    const dt=Math.max(.012,(e.timeStamp-previousMove)/1000);
+    t.vx=clamp((x-t.x)/dt,-55,55);
+    t.vy=clamp((y-t.y)/dt,-55,55);
+  }
+  previousMove=e.timeStamp;
+  t.x=x;t.y=y;
+  return visible;
+}
+scene.addEventListener('contextmenu',e=>e.preventDefault());
+scene.addEventListener('pointerdown',e=>{
+  if(activePointer!==null||!aim(e,true))return;
+  activePointer=e.pointerId;
+  scene.setPointerCapture(e.pointerId);
+  const t=fluid.tool;
+  t.active=true;t.repel=e.button===2||e.shiftKey;t.vx=0;t.vy=0;
+  $('brush').classList.add('pressed');$('brush').classList.toggle('push',t.repel);
+  if(paused) play(true);
+});
+scene.addEventListener('pointermove',e=>{
+  if(activePointer===null||activePointer===e.pointerId)aim(e);
+});
+function release(){
+  fluid.tool.active=false;activePointer=null;
+  scene.classList.remove('engaged');
+  $('brush').classList.remove('pressed','push');
+}
+scene.addEventListener('lostpointercapture',release);
+scene.addEventListener('pointercancel',release);
+scene.addEventListener('pointerleave',()=>{if(activePointer===null)release()});
+window.addEventListener('blur',release);
+if(matchMedia('(pointer:coarse)').matches)$('tips').textContent='Drag a finger across the tank to pull the water. Tap Make wave for a stronger splash.';
+
+// The fixed time step keeps the pressure solver stable across devices.
+const dt=renderer.gl?1/48:1/40;
+// On software-only displays a regular timer can keep the water moving even
+// when the browser delivers animation frames infrequently.
+function schedule(start) {
+  if(!renderer.gl && !paused && !document.hidden && !$('codePanel').open) {
+    const delay=Math.max(4,1000*dt/settings.rate-(performance.now()-start));
+    setTimeout(()=>animate(performance.now()),Math.min(45,delay));
+  } else requestAnimationFrame(animate);
+}
+function animate(now) {
+  const frameStart=performance.now();
+  const elapsed=previous?Math.min((now-previous)*.001,.065):0;
+  previous=now;
+  if(!paused && !$('codePanel').open && !document.hidden) {
+    accumulated=Math.min(dt*2.15,accumulated+elapsed*settings.rate);
+    let steps=0;
+    const start=performance.now();
+    while(accumulated>=dt && steps<2) {
+      fluid.step(dt);accumulated-=dt;steps++;dirty=true;
+      if(performance.now()-start>12)break;
+    }
+  }
+  if(dirty) {renderer.draw(fluid,view);dirty=false}
+  schedule(frameStart);
+}
+document.addEventListener('visibilitychange',()=>{previous=0;accumulated=0});
+requestAnimationFrame(animate);
+
+</script>
+</body>
+</html>
